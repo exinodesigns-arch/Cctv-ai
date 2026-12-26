@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CCTV Lab</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><header><div><small>PRIVATE WORKSPACE</small><h1>CCTV Lab</h1></div><span id="mode" class="pill">Idle</span></header>
+<main>
+<section class="panel status"><div><h2>Session status</h2><p id="message">Connecting…</p></div><div><strong id="processed">0</strong><small>Samples analysed</small></div><button id="stop">Stop analysis</button></section>
+<section class="panel"><h2>Live monitoring</h2><p>Open your authorized CCTV portal in the remote browser (port 6080). Sign in there, select the four-camera view, then enter the exact HTTPS origin below.</p>
+<div class="fields"><label>Authorized HTTPS origin<input id="url" type="url" placeholder="https://your-cctv-portal.example"></label><label>Session (minutes)<input id="minutes" type="number" min="1" max="30" value="15"></label><label>Sample interval (seconds)<input id="interval" type="number" min="2" max="30" value="3"></label></div>
+<div class="actions"><button id="preview">Capture preview</button><button id="reset">Reset camera grid</button></div>
+<div class="view" id="view"><img id="capture" alt="Authorized camera preview" hidden><canvas id="canvas" width="1280" height="720"></canvas><div id="empty">No camera connected. Capture a preview to calibrate regions.</div></div>
+<div class="actions"><label>Draw region <select id="region"><option value="0">Camera 1</option><option value="1">Camera 2</option><option value="2">Camera 3</option><option value="3">Camera 4</option></select></label><span class="muted">Drag on the preview to outline the selected camera, excluding menus and timestamps.</span></div>
+<details><summary>Region coordinates</summary><pre id="coords"></pre></details>
+<label class="consent"><input id="confirm" type="checkbox">I have permission to monitor this feed and have excluded private areas and credentials from the camera regions.</label>
+<button id="start" class="primary">Start AI monitoring</button>
+<p id="liveError" role="status" class="warning"></p>
+</section>
+<section class="panel"><h2>Historical footage</h2><p>Export one camera's recording from the CP Plus playback screen, or upload an authorized video to <code>data/history/</code> via the Codespaces file explorer. No DVR connection is assumed.</p>
+<div class="fields"><label>Video file<select id="file"><option value="">No file selected</option></select></label><label>Camera<select id="historyCamera"><option>1</option><option>2</option><option>3</option><option>4</option></select></label><label>Recording start (IST)<input id="startTime" type="datetime-local"></label><label>Processing cap (minutes)<input id="historyMinutes" type="number" min="1" max="30" value="15"></label></div>
+<div class="actions"><button id="refresh">Refresh files</button><button id="scan" class="primary">Analyse video</button></div><p id="historyError" class="warning" role="status"></p></section>
+<section class="panel"><div class="sectionhead"><h2>Event log</h2><button id="purge" class="danger">Delete all events</button></div>
+<div class="fields"><label>Date (IST)<input id="day" type="date"></label><label>Camera<select id="camera"><option value="">All cameras</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label><label>Object<select id="label"><option value="">All objects</option><option>person</option><option>car</option><option>motorcycle</option><option>bicycle</option><option>bus</option><option>truck</option></select></label><label>Source<select id="source"><option value="">All sources</option><option>live</option><option>history</option></select></label></div>
+<div class="actions"><button id="filter">Search events</button><button id="export">Export visible CSV</button></div>
+<div id="eventList" class="events"></div>
+</section>
+<footer>Sampled object detections can miss events. Not a replacement for your DVR or a security service. Stop the Codespace when you finish.</footer>
+</main><script src="/static/app.js"></script></body></html>

@@ -1,0 +1,39 @@
+services:
+  lab:
+    build: .
+    init: true
+    shm_size: 1gb
+    cpus: 1.7
+    mem_limit: 5g
+    environment:
+      VNC_PASSWORD: ${VNC_PASSWORD:?Run scripts/setup.sh first}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_IMAGES: ${TELEGRAM_IMAGES:-0}
+      CDP_URL: ${CDP_URL:-http://127.0.0.1:9222}
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    ports:
+      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:6080:6080"
+    volumes:
+      - ./data:/data
+    restart: "no"
+  webtop:
+    profiles: ["webtop"]
+    build: ./webtop
+    shm_size: 1gb
+    mem_limit: 2g
+    environment:
+      CUSTOM_USER: cctv
+      PASSWORD: ${WEBTOP_PASSWORD:-}
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Asia/Kolkata
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - webtop-config:/config
+    restart: "no"
+volumes:
+  webtop-config:

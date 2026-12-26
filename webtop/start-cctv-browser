@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Run in Webtop's desktop terminal as its ordinary desktop user.
+# The internal proxy is not published to the host.
+socat TCP-LISTEN:9223,bind=0.0.0.0,reuseaddr,fork TCP:127.0.0.1:9222 &
+trap 'kill "$!" 2>/dev/null || true' EXIT
+chromium --no-sandbox --user-data-dir=/config/cctv-chromium --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1 about:blank

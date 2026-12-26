@@ -1,0 +1,7 @@
+services:
+  lab:
+    environment:
+      CDP_URL: http://webtop:9223
+  webtop:
+    environment:
+      PASSWORD: ${WEBTOP_PASSWORD:?Run scripts/setup.sh first}

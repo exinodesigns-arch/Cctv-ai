@@ -1,0 +1,12 @@
+{
+  "name": "Private CCTV lab",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {"ghcr.io/devcontainers/features/docker-in-docker:2": {}},
+  "hostRequirements": {"cpus": 2, "memory": "8gb", "storage": "32gb"},
+  "forwardPorts": [8000, 6080],
+  "portsAttributes": {
+    "8000": {"label":"Private CCTV dashboard","onAutoForward":"notify","visibility":"private"},
+    "6080": {"label":"Private noVNC browser","onAutoForward":"notify","visibility":"private"},
+    "3000": {"label":"Optional Webtop desktop","onAutoForward":"ignore","visibility":"private"}
+  }
+}
