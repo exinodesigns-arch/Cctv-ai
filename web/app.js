@@ -28,7 +28,31 @@ $('preview').onclick=async()=>{try{
 }catch(e){$('liveError').textContent=e.message}};
 $('start').onclick=async()=>{try{if(!$('confirm').checked||!imageURL||new URL($('url').value).origin!==previewOrigin)throw Error('Capture a preview and confirm your camera regions first.');await json('live',{url:$('url').value,regions:rects,minutes:+$('minutes').value,interval:+$('interval').value});$('liveError').textContent='';await status()}catch(e){$('liveError').textContent=e.message}};
 $('stop').onclick=async()=>{await json('stop',{});await status()};
-async function status(){try{const s=await json('status');$('mode').textContent=s.mode;$('message').textContent=s.message+(s.alert_warning?' · '+s.alert_warning:'');$('processed').textContent=s.processed;$('start').disabled=s.mode!=='idle';$('scan').disabled=s.mode!=='idle';$('stop').disabled=s.mode==='idle'}catch{$('message').textContent='Server unreachable'}}
+function directStatus(s){
+ $('rtspMode').textContent=s.mode==='rtsp'?'Active':s.rtsp_enabled?'Enabled':'Off';
+ $('rtspControls').hidden=!s.rtsp_enabled;
+ $('rtspInfo').textContent=s.rtsp_enabled
+  ? 'Uses the private DVR settings on this computer. Browser crops do not apply. No automatic switch to browser capture.'
+  : 'Disabled by default. See RTSP.md for private LAN or VPN setup.';
+ $('rtspAlerts').textContent=!s.telegram?'Telegram off. Snapshots stay on this computer.':
+  s.telegram_images?'Telegram will send text and event photos.':'Telegram will send text alerts only.';
+ $('rtspStart').disabled=s.mode!=='idle'||!s.rtsp_enabled||!$('rtspConsent').checked;
+ $('channels').replaceChildren(...Object.entries(s.cameras||{}).map(([id,value])=>{
+  const tag=document.createElement('span');tag.className='pill';tag.textContent='Cam '+id+' · '+value;return tag;
+ }));
+}
+$('rtspConsent').onchange=()=>status();
+$('rtspStart').onclick=async()=>{
+ if(!$('rtspConsent').checked)return;
+ $('rtspStart').disabled=true;
+ $('rtspConsent').checked=false;
+ try{
+  await json('rtsp',{confirm:true,minutes:+$('rtspMinutes').value,interval:+$('rtspInterval').value});
+  $('rtspError').textContent='';
+ }catch(e){$('rtspError').textContent=e.message}
+ await status();
+};
+async function status(){try{const s=await json('status');directStatus(s);$('mode').textContent=s.mode;$('message').textContent=s.message+(s.alert_warning?' · '+s.alert_warning:'');$('processed').textContent=s.processed;$('start').disabled=s.mode!=='idle';$('scan').disabled=s.mode!=='idle';$('stop').disabled=s.mode==='idle'}catch{$('message').textContent='Server unreachable'}}
 async function files(){try{const values=await json('history/files');$('file').replaceChildren(new Option('Select exported recording',''),...values.map(v=>new Option(v,v)))}catch(e){$('historyError').textContent=e.message}}
 $('refresh').onclick=files;
 $('scan').onclick=async()=>{try{await json('history',{file:$('file').value,camera:+$('historyCamera').value,start:$('startTime').value,minutes:+$('historyMinutes').value});$('historyError').textContent='';await status()}catch(e){$('historyError').textContent=e.message}};

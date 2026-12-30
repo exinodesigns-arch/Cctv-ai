@@ -1,0 +1,6 @@
+# Standalone Linux test environment, separate from the runtime image.
+fastapi==0.115.12
+httpx==0.28.1
+numpy==1.26.4
+opencv-python-headless==4.11.0.86
+imageio-ffmpeg==0.6.0
