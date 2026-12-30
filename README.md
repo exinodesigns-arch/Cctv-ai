@@ -1,6 +1,8 @@
 # CCTV Lab — private Codespaces prototype
 
-Built for four authorized CP Plus cameras, **without RTSP**. All inference is CPU-only, and no third-party vision API is required. It captures rendered Chromium tabs using Playwright, not a hidden DVR protocol. This is a prototype, not a permanent surveillance service.
+Use the existing Playwright browser capture, analyse an exported recording or opt in to private RTSP for one to four channels on a single DVR. All paths use local CPU detection. The DVR model and RTSP compatibility are unconfirmed. Direct access is disabled by default.
+
+**Start with [RTSP.md](RTSP.md)** for the Android Codespaces synthetic test, LAN or VPN setup, security limits, channel paths and separate live approval. No new runtime dependency or public port is required.
 
 ## Before you start: cost and privacy
 
@@ -13,9 +15,9 @@ Built for four authorized CP Plus cameras, **without RTSP**. All inference is CP
 - Snapshots are kept locally inside the Codespace, capped at 1000 events; raw recordings are not continuously recorded. Delete event snapshots and imported videos when no longer needed. Telegram text alerts are optional; snapshots require a separate opt-in.
 - No face recognition, identity tracking, license-plate reading or automatic access to old recordings. False positives and missed events are possible. Use only on cameras you are authorized to monitor.
 
-## 1. Repository (not published by the assistant)
+## 1. Review copy
 
-Review the ZIP. Once you explicitly approve publishing, place its contents in a new **private** GitHub repository (including hidden .devcontainer and .gitignore). Do not commit data, .env, model weights or footage. In the GitHub repository choose Code > Codespaces > Create codespace. Choose a 2-core machine, and open the web VS Code terminal. No physical desktop is required.
+Use the ZIP in its own directory or apply the patch to a clean checkout as described in RTSP.md. Keep this review local until publication is explicitly approved. Do not commit data, .env, model weights or footage. In the GitHub repository choose Code > Codespaces > Create codespace. Choose a 2-core machine, and open the web VS Code terminal. No physical desktop is required.
 
 ## 2. Install and open
 
@@ -31,7 +33,7 @@ In Ports open 6080 (private), append /vnc.html?autoconnect=true to the forwarded
 
 See source docs: https://docs.github.com/en/codespaces/developing-in-a-codespace/forwarding-ports-in-your-codespace and https://docs.github.com/en/codespaces/developing-in-a-codespace/stopping-and-starting-a-codespace
 
-## 3. Mandatory compatibility gate
+## 3. Browser compatibility checks after live approval
 
 1. In the noVNC Chromium window, navigate manually to your verified CP Plus web portal (use the portal specified for your DVR series). Sign in normally, including any required verification. Do not bypass security. Select a 2x2 live grid with a low-resolution substream if available.
 2. Confirm all four channels actually play and the screen updates for at least two minutes. Legacy ActiveX/Windows-only plugins, native codecs, geolocation or vendor cloud restrictions may make the portal unusable here. gCMOB alone does not establish browser access.
@@ -39,7 +41,7 @@ See source docs: https://docs.github.com/en/codespaces/developing-in-a-codespace
 4. Draw each of the four rectangles on the preview, one per camera, excluding menus and sensitive areas. Click the confirmation and start a 1-minute monitoring test. Make sure the selected browser stays on the same camera layout/tab. After page resize or navigation, stop and recalibrate. Browser tab selection uses matching origin, not channel ID.
 5. Confirm expected person/vehicle detections, snapshots and timestamps. The live timestamp is server receipt time, NOT the DVR overlay timestamp. If no events appear, check status and docker compose logs lab. An empty result does not prove no activity. Browser/player freezes cannot be reliably detected by this prototype.
 
-If CP Plus fails this gate, stop here rather than purchasing a VPS. A compatible vendor SDK or Windows KVMS could be needed.
+If the browser checks fail, use an authorized recording or check documented RTSP support before considering a separate direct session.
 
 ## 4. Historical analysis
 
@@ -68,7 +70,7 @@ Forward 3000 privately, open it, sign in with username cctv and WEBTOP_PASSWORD 
 
     start-cctv-browser
 
-This launches a dedicated Chromium profile with an internal-only CDP bridge. Use that Chromium window, not the preinstalled browser. Do not forward 9222 or 9223. Playwright attaches through Docker's private network. Repeat the mandatory compatibility gate. If Webtop demands HTTPS or fails over forwarded websockets, revert to the default noVNC setup; do not disable port privacy. Webtop runs a second desktop, may exceed a 2-core machine's practical resources, and is not proven in Codespaces. Stop it when not testing.
+This launches a dedicated Chromium profile with an internal-only CDP bridge. Use that Chromium window, not the preinstalled browser. Do not forward 9222 or 9223. Playwright attaches through Docker's private network. Repeat the browser compatibility checks. If Webtop demands HTTPS or fails over forwarded websockets, revert to the default noVNC setup; do not disable port privacy. Webtop runs a second desktop, may exceed a 2-core machine's practical resources, and is not proven in Codespaces. Stop it when not testing.
 
     docker compose -f compose.yaml -f compose.webtop.yaml --profile webtop down
     docker compose up -d lab
@@ -85,6 +87,7 @@ For Webtop use the profile-specific down command above. Stop the **Codespace its
 
 ## 8. Development and scope
 
+- app/rtsp.py handles private input validation, per-channel readers and retry delays.
 - app/browser.py: Chromium source
 - app/main.py: Playwright capture, CPU YOLO, OpenCV video analysis, SQLite, Telegram, FastAPI
 - app/core.py: validated normalized coordinates and authorized origins
@@ -92,12 +95,12 @@ For Webtop use the profile-specific down command above. Stop the **Codespace its
 - compose.yaml: local-only forwarded ports, CPU/memory caps, optional Webtop
 - .devcontainer/: Codespaces Docker-in-Docker configuration
 
-Run lightweight API tests in a compatible Python environment with FastAPI/httpx:
+Run the isolated test suite on Linux with Python 3.11 or 3.12 and venv.
 
-    python -m unittest discover -s tests -v
+    bash scripts/test-rtsp.sh
 
-Runtime validation still required: Docker build, Chromium CDP, Webtop, actual CP Plus codecs and playback, YOLO inference and Telegram delivery. No real credentials or live footage are included. This code is intended for private evaluation; check the Ultralytics AGPL/enterprise licensing requirements before commercial deployment or redistribution of integrated software. See https://www.ultralytics.com/license. Dependencies use pinned prototype versions; update and security-review before production. Chromium uses container isolation rather than its own browser sandbox (Playwright default); only browse the verified CCTV portal in this lab.
+Review the Ultralytics license before commercial use or redistribution of integrated software. See https://www.ultralytics.com/license. The original runtime dependency pins remain. Review and update before production. The original Chromium container uses no browser sandbox. Only open a verified portal.
 
 ## Validation report
 
-Local validation: seven API/core tests passed; JavaScript and Bash syntax checks passed; Python byte-compilation and Compose YAML parsing passed. Full browser smoke test could not start: this build environment lacks the actual Chromium executable and Docker. No deployed Codespace, actual camera feed, AI model inference or Telegram bot was tested. Treat the first deployment as a compatibility experiment.
+13 tests passed locally, including four loopback RTSP/TCP H.264 feeds, simulated loss and recovery, preserved API checks, and event and cooldown checks with simulated predictions and mocked delivery. A mobile-width Chromium check used a local test application. No physical Android device, Codespace, Docker deployment, live DVR, actual YOLO weights, vendor portal or Telegram delivery was tested.

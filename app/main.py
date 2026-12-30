@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from fastapi import FastAPI, HTTPException, Request as Incoming
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from app.rtsp import configured_channels, readers
 from app.core import origin, regions, crop_bounds, DEFAULT_REGIONS, CLASSES
 
 DATA=Path(os.getenv("LAB_DATA","/data"))
@@ -85,8 +86,7 @@ def load_model():
     global model
     if model is None:
         from ultralytics import YOLO
-        os.chdir(DATA/"models")
-        model=YOLO("yolov8n.pt")
+        model=YOLO(str((DATA/"models"/"yolov8n.pt").resolve()))
     return model
 
 def alert(label,cam,stamp,image):
@@ -174,6 +174,35 @@ def live_job(expected,rects,minutes,interval):
                 update(processed=count,message="Monitoring — sampled frames, not full-rate video")
             stop.wait(max(.1,interval-(time.monotonic()-started)))
 
+def rtsp_job(channels, minutes, interval):
+    deadline = time.monotonic() + minutes * 60
+    last, seen, due = {}, {}, {}
+    count = 0
+    with readers(channels, deadline) as active:
+        while not stop.is_set() and time.monotonic() < deadline:
+            health = {}
+            for cam, (slot, process) in active.items():
+                if stop.is_set() or time.monotonic() >= deadline:
+                    break
+                if not process.is_alive():
+                    health[cam] = "reader stopped"
+                    continue
+                ready = time.monotonic() >= due.get(cam, 0)
+                status, stamp, frame = slot.latest(seen.get(cam, 0) if ready else float("inf"))
+                health[cam] = status
+                if frame is None:
+                    continue
+                seen[cam] = stamp
+                due[cam] = time.monotonic() + interval
+                received = utcnow() - timedelta(seconds=max(0, time.monotonic() - stamp))
+                analyse(frame, [[0,0,1,1]], received, "rtsp", last, 60, True, cam)
+                count += 1
+            online = sum(v == "online" for v in health.values())
+            update(processed=count, cameras=health,
+                   message=f"RTSP · {online}/{len(active)} online · full frames")
+            stop.wait(0.2)
+
+
 def history_job(path,cam,start,minutes):
     import cv2
     cap=cv2.VideoCapture(str(path))
@@ -213,13 +242,13 @@ def start_job(mode,fn,*args):
         def run():
             try:
                 fn(*args)
-                if mode=="live":
+                if mode in ("live", "rtsp"):
                     update(message="Monitoring stopped" if stop.is_set() else "Monitoring time limit reached")
             except Exception as e:
                 # Never log browser URLs, Telegram tokens or raw exception payloads.
                 update(message=str(e) if isinstance(e,RuntimeError) and str(e).startswith(("No tab matches","Browser navigated","Browser origin","Video cannot","Video frame")) else f"Job failed ({type(e).__name__}); verify browser, model download and input.")
             finally:
-                update(mode="idle")
+                update(mode="idle", cameras={})
         worker=threading.Thread(target=run,daemon=True)
         worker.start()
 
@@ -241,7 +270,9 @@ def home():
 @app.get("/api/status")
 def status():
     with lock:
-        return dict(state)
+        return dict(state, rtsp_enabled=os.getenv("RTSP_ENABLED") == "1",
+                    telegram=bool(os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_CHAT_ID")),
+                    telegram_images=os.getenv("TELEGRAM_IMAGES") == "1")
 
 @app.post("/api/preview")
 def preview(body:dict):
@@ -266,6 +297,23 @@ def live(body:dict):
         raise HTTPException(400,str(e))
     start_job("live",live_job,expected,rects,minutes,interval)
     return {"ok":True}
+
+@app.post("/api/rtsp")
+def direct(body: dict):
+    if os.getenv("RTSP_ENABLED") != "1" or body.get("confirm") is not True:
+        raise HTTPException(403, "Enable RTSP locally and confirm this session first.")
+    minutes, interval = body.get("minutes", 1), body.get("interval", 3)
+    if (set(body) - {"minutes", "interval", "confirm"}
+            or type(minutes) is not int or not 1 <= minutes <= 30
+            or type(interval) not in (int, float) or not 2 <= interval <= 30):
+        raise HTTPException(400, "Use 1–30 minutes and 2–30 seconds. Configure channels locally.")
+    try:
+        channels = configured_channels(DATA/"rtsp.json")
+    except (ValueError, OSError, RecursionError):
+        raise HTTPException(400, "Check private data/rtsp.json, credentials and channel paths.") from None
+    start_job("rtsp", rtsp_job, channels, minutes, interval)
+    return {"ok": True}
+
 
 @app.post("/api/stop")
 def halt():

@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 *.pt
 .pytest_cache/
+
+rtsp.json
+.env.*
+!.env.example
